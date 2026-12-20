@@ -1,0 +1,11 @@
+sentence-transformers>=6.0
+faiss-cpu
+scikit-learn
+numpy
+pandas
+fastapi
+uvicorn[standard]
+pydantic>=2
+google-genai
+langfuse
+huggingface_hub

@@ -1,0 +1,45 @@
+name: ci
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -r requirements.txt pytest httpx
+      - run: pytest -q
+
+  eval:
+    needs: test
+    runs-on: ubuntu-latest
+    env:
+      MRAG_ASSETS_REPO: ${{ vars.MRAG_ASSETS_REPO }}
+      MRAG_TRANSFORM: ${{ vars.MRAG_TRANSFORM || 'lex' }}
+      MRAG_USE_BM25: ${{ vars.MRAG_USE_BM25 || 'true' }}
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-${{ vars.MRAG_ASSETS_REPO }}
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -r requirements.txt
+      - run: python scripts/fetch_assets.py
+      - run: python evals/run_eval.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eval-results
+          path: evals/results.json

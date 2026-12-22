@@ -84,7 +84,7 @@ A FastAPI service with three endpoints: `GET /health`, `POST /search` and `POST 
 
 returns the detected script, the query in Malayalam script, which fix was used, the top passages, and timings per stage.
 
-The shipped service is BGE-M3 dense search plus character BM25, with the `lex` fix and no reranker. It is not one of the configurations in the table, so it is reported separately, on the **dev** split (55 answerable questions, the same check CI runs): Recall@10 of 0.873 for Malayalam script, 0.818 for generated Manglish and 0.773 for real Manglish. Do not compare these with the test table. After warm-up, retrieval takes about 0.24 s on a CPU. The first request after startup takes several seconds while the model loads.
+The shipped service is BGE-M3 dense search plus character BM25, with the `lex` fix and no reranker. It is not one of the configurations in the table, so it is reported separately, on the **dev** split (55 answerable questions, the same check CI runs): Recall@10 of 0.873 for Malayalam script, 0.818 for generated Manglish and 0.773 for real Manglish. Do not compare these with the test table. In one measured request on a CPU, retrieval took about 0.24 s (dense search 236 ms, BM25 4 ms). Latency on a shared CPU varies, and slower requests of several seconds were seen.
 
 With `MRAG_TRANSFORM=gemini` and a Gemini key, the service uses the Gemini rewrite instead, and falls back to the free fix if the call fails.
 
@@ -116,7 +116,7 @@ docker build -t manglish-rag .
 docker run -p 8000:8000 -e MRAG_ASSETS_REPO=Jidhxn/manglish-rag-assets -v mrag:/data manglish-rag
 ```
 
-Optional settings: `MRAG_TRANSFORM=gemini` with `GEMINI_API_KEY` for the Gemini fix and `/answer`, and `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` and `LANGFUSE_BASE_URL` to trace every search in Langfuse.
+Optional settings: `MRAG_TRANSFORM=gemini` with `GEMINI_API_KEY` for the Gemini fix and `/answer`, and `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` and `LANGFUSE_BASE_URL` to trace every search in Langfuse (input, query in Malayalam script, fix used, results and per-stage timings).
 
 The demo needs `pip install gradio`, then `python demo/app.py`.
 

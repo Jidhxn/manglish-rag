@@ -3,7 +3,7 @@
 **Search Malayalam documents with questions typed in English letters ("Manglish").**
 Plain BGE-M3 finds the right passage in its top 10 for 83% of questions typed in Malayalam script, but only 14% of questions typed as real Manglish. A query fix before retrieval brings real Manglish back to between 0.79 and 0.90 for the best fixes. This repo has the measurements, a retrieval API, and a demo.
 
-**Try it:** [Live demo](https://huggingface.co/spaces/Jidhxn/manglish-rag-demo) · [Service assets (dataset)](https://huggingface.co/datasets/Jidhxn/manglish-rag-assets) · Real-query dataset and notebook: release planned
+**Try it:** [Live demo](https://huggingface.co/spaces/Jidhxn/manglish-rag-demo) · [Service assets (dataset)](https://huggingface.co/datasets/Jidhxn/manglish-rag-assets) · [Real Manglish queries (dataset)](https://huggingface.co/datasets/Jidhxn/manglish-real-queries)
 
 ![Recall@10 by query type](docs/fig_recall10.png)
 
@@ -134,7 +134,7 @@ CI runs both on every push (the demo test is skipped there). `evals/thresholds.j
 - **Corpus:** 30,001 Malayalam passages built from Malayalam Wikipedia, IndicQA and IndicMSMARCO.
 - **Questions:** 250 in total: 120 answerable IndicQA, 30 unanswerable IndicQA, and 100 IndicMSMARCO. They are split into 62 dev and 188 test questions.
 - **Three versions of each question:** Malayalam script, generated Manglish (reverse transliteration plus typing-noise rules), and real Manglish.
-- **Real Manglish:** 550 queries typed by 22 adult speakers from 9 districts of Kerala, who agreed to a consent text on the form. Each speaker typed one block of 25 questions. The form collected age and district but no names, email addresses or contact details.
+- **Real Manglish:** 550 queries typed by 22 adult speakers from 9 districts of Kerala (20 aged 18 to 24, 2 aged 25 to 34), who agreed to a consent text on the form. Each speaker typed one block of 25 questions. The form collected age and district but no names, email addresses or contact details.
 
 Sources and terms:
 
@@ -150,7 +150,7 @@ The service-assets dataset contains passages from these sources, so it carries t
 
 ## Limitations
 
-- 22 typists from 9 districts, recruited through personal contacts and leaning north (Kozhikode, Malappuram and Kollam). The results describe this group, not all Malayalam speakers.
+- 22 typists from 9 districts, recruited through personal contacts. 20 of the 22 are aged 18 to 24 and 20 type Manglish every day, and 12 live in North Kerala (Kozhikode, Malappuram, Kannur, Kasaragod). The results describe this group, not all Malayalam speakers, and say little about older users.
 - 165 scored test questions is small. The intervals are wide, and many differences between configurations are within them.
 - Each question has one gold passage, so a correct passage that is not marked gold counts as a miss.
 - Gemini is both the rewriter and the answer judge, and the judge overstates how well answers are supported.
@@ -161,7 +161,7 @@ The service-assets dataset contains passages from these sources, so it carries t
 
 ## Reproducibility
 
-Experiments ran in December 2026 on a free Colab T4 with `gemini-3.5-flash-lite`. Library versions: transformers 5.27.1, sentence-transformers 6.3.0, peft 0.22.0, google-genai 3.12.0, scikit-learn 1.6.1, numpy 2.4.6, pandas 2.2.3, torch 2.14.1. The notebook that produced every number is released together with the real-query dataset (planned). The real-Manglish rows cannot be rerun until then.
+Experiments ran in December 2026 on a free Colab T4 with `gemini-3.5-flash-lite`. Library versions: transformers 5.27.1, sentence-transformers 6.3.0, peft 0.22.0, google-genai 3.12.0, scikit-learn 1.6.1, numpy 2.4.6, pandas 2.2.3, torch 2.14.1. The 550 real queries are public in the [real-queries dataset](https://huggingface.co/datasets/Jidhxn/manglish-real-queries). The notebook that produced every number is not published yet (planned, after its outputs are cleaned).
 
 ## License
 

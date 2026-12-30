@@ -23,14 +23,15 @@ All numbers are Recall@10 on the test split: 188 questions, of which the 165 ans
 - **A query fix recovers most of it.** Adding a Gemini rewrite lifts BGE-M3 on real Manglish from 0.141 to 0.824 (+0.683, interval 0.614 to 0.752, Holm-corrected p = 0.0002).
 - **Gemini can match Malayalam script.** With hybrid search and a reranker, the Gemini rewrite reaches 0.895 on real Manglish. The same system on Malayalam script scores 0.891, and the difference (+0.005, interval -0.012 to 0.026) is indistinguishable from zero.
 - **The best free fix is 11 points behind Gemini.** Hybrid search, a reranker and a local transliteration model reach 0.785 with no API call (Gemini minus free fix: 0.111, interval 0.068 to 0.156).
+- **A small open rewriter does not beat the transliteration model.** With the reranker, Gemma 4 E2B rewriting scores 0.026 below `duk` on real Manglish (interval -0.073 to 0.021, within noise) and takes 2.7 s per query instead of 0.4 s.
 - **Generated Manglish is not a safe stand-in for real Manglish.** With the lexicon and transliteration fixes, generated queries score 5 to 11 points higher than real ones. For `duk` with the reranker the gap is +0.052 (interval 0.015 to 0.091). With Gemini rewriting the two are close (0.794 and 0.824).
-- **Fine-tuning helps less than a query fix.** Fine-tuning BGE-M3 on mixed-script queries (`bge_mix`) lifts real Manglish from 0.141 to 0.465 (+0.324, interval 0.258 to 0.391) and does not hurt Malayalam script (difference -0.006, interval -0.042 to 0.036). That equals the lexicon fix (0.465) and is far below the `duk`, `expand` and rewrite fixes (0.65 to 0.82) on the same model, so the shipped model is plain BGE-M3.
+- **Fine-tuning helps less than a query fix.** Fine-tuning BGE-M3 on mixed-script queries (`bge_mix`) lifts real Manglish from 0.141 to 0.465 (+0.324, interval 0.258 to 0.391) and does not hurt Malayalam script (difference -0.006, interval -0.042 to 0.036). That equals the lexicon fix (0.465) and is far below the `duk`, `expand` and rewrite fixes (0.65 to 0.82) on the same model, so the shipped model is plain BGE-M3. Merging a Malayalam-only and a Manglish-only adapter was worse than training on both together (-0.065, interval -0.108 to -0.026, Holm-corrected p = 0.0054).
 
-The comparisons in the first, second and last bullets were fixed before looking at the test results and use Holm-corrected p-values. The comparisons in the third, fourth and fifth bullets are exploratory (uncorrected p-values), so read them as indications.
+The comparisons in the first, second and last bullets were fixed before looking at the test results and use Holm-corrected p-values. The comparisons in the third to sixth bullets are exploratory (uncorrected p-values), so read them as indications.
 
 ## Results
 
-Test Recall@10 [95% interval]. Cost is a sum of parts measured on a T4 GPU, not a timed deployed service. The API column counts live calls per query (the experiments batched 10 queries per Gemini call).
+Test Recall@10 [95% interval]. Cost is a sum of parts, each timed on a T4 GPU (30 real-Manglish dev queries; the reranker on 10 and a live Gemini call on 5), not a timed deployed service. The API column counts live calls per query (the experiments batched 10 queries per Gemini call).
 
 | Configuration | Malayalam script | Generated Manglish | Real Manglish | ms / query | API calls / query |
 |---|---|---|---|---|---|
@@ -48,19 +49,19 @@ Test Recall@10 [95% interval]. Cost is a sum of parts measured on a T4 GPU, not 
 | Hybrid + reranker + `rw_gemini` | 0.891 [0.842, 0.933] | 0.873 [0.818, 0.921] | 0.895 [0.848, 0.938] | 3620.8 | 1 |
 | BGE-M3 fine-tuned on mixed script (`bge_mix`) | 0.824 [0.764, 0.879] | 0.394 [0.321, 0.467] | 0.465 [0.394, 0.538] | 41.3 | 0 |
 
-The study tested 25 configurations. This table leaves out the word-level and character BM25 baselines, e5, hybrid search without a reranker, and the other three fine-tuned models. The `rw_small` cost of 2.4 s assumes a GPU; the Gemini rows include the network round trip.
+The fixes act only on queries typed in Latin letters, so the Malayalam script column is the same for every fix of one retriever. The study tested 25 configurations. This table leaves out the word-level and character BM25 baselines, e5, hybrid search without a reranker, and the other three fine-tuned models. The `rw_small` cost of 2.4 s assumes a GPU; the Gemini rows include the network round trip.
 
 What the fixes are:
 
-- `lex`: a word table that maps each Manglish spelling to its most common Malayalam word.
+- `lex`: a word table that maps each Manglish spelling to its most common Malayalam word. It is built from the Dakshina Malayalam word lists.
 - `duk`: a small transliteration model (`vrclc/transliteration`) that runs on CPU.
-- `expand`: the lexicon and the model together.
+- `expand`: the lexicon and the model together. They give up to three spellings of the query, and the rankings of the three are fused.
 - `rw_small` and `rw_gemini`: a language model rewrites the question into Malayalam script (Gemma 4 E2B on a GPU, or the Gemini API).
-- Hybrid: BGE-M3 and character BM25 combined by reciprocal rank fusion. The reranker (`BAAI/bge-reranker-v2-m3`) then reorders the top 20 passages.
+- Hybrid: BGE-M3 and character BM25 (4-grams) combined by reciprocal rank fusion. The reranker (`BAAI/bge-reranker-v2-m3`) then reorders the top 20 passages.
 
 ### Answers (RAG)
 
-RAG means search first, then write an answer from the passages found. Gemini wrote an answer from the top 3 passages, and a Gemini judge scored it. The real-Manglish rows use the first typist's version of each of the 165 answerable test questions. Hallucination is measured on the 23 unanswerable questions, so one wrong answer is 4%.
+RAG means search first, then write an answer from the passages found. A local Gemma 4 E4B model (4-bit) wrote an answer from the top 3 passages, and a Gemini judge scored it. These experiments did not use Gemini to write answers. e5 was the best baseline on real Manglish in the dev split, and hybrid + reranker + Gemini rewrite was the best fix there, so these two were chosen on dev. The real-Manglish rows use the first typist's version of each of the 165 answerable test questions. Hallucination is measured on the 23 unanswerable questions, so one wrong answer is 4%.
 
 | Retriever | Correct | Wrongly refused to answer | Hallucinated on unanswerable (n = 23) |
 |---|---|---|---|
@@ -72,7 +73,7 @@ I rated 100 answers by hand to check the judge. It agrees with me on 94% for cor
 
 ### Where it still fails
 
-I tagged the 77 real-Manglish test queries that the best free fix (hybrid + reranker + `duk`) missed. 38 of them also fail when the question is in Malayalam script, so they are not Manglish problems. Of the other 39, 30 (77%) involve English-origin words: names typed with English spelling (17, all fixed by the Gemini rewrite) and English terms (13). Translated MS MARCO questions fail twice as often as IndicQA ones (30% against 14%), partly because their gold passages are weaker.
+I tagged by cause the 77 real-Manglish test queries that the best free fix (hybrid + reranker + `duk`) missed. 38 of them also fail when the question is in Malayalam script, so they are not Manglish problems. Of the other 39, 30 (77%) are names spelled differently from the Malayalam form (17) or English words kept in English (13). The Gemini rewrite finds the passage for 40 of the 77 misses, including 17 of the 20 name misses and 13 of the 25 English-word misses. Translated MS MARCO questions fail more than twice as often as IndicQA ones (30% against 14%). The cause was not tested.
 
 ## The service
 
@@ -131,9 +132,9 @@ CI runs both on every push (the demo test is skipped there). `evals/thresholds.j
 
 ## Data and licenses
 
-- **Corpus:** 30,001 Malayalam passages built from Malayalam Wikipedia, IndicQA and IndicMSMARCO.
+- **Corpus:** 30,001 Malayalam passages built from Malayalam Wikipedia, IndicQA and IndicMSMARCO. The passages of the 30 unanswerable questions were removed.
 - **Questions:** 250 in total: 120 answerable IndicQA, 30 unanswerable IndicQA, and 100 IndicMSMARCO. They are split into 62 dev and 188 test questions.
-- **Three versions of each question:** Malayalam script, generated Manglish (reverse transliteration plus typing-noise rules), and real Manglish.
+- **Three versions of each question:** Malayalam script, generated Manglish (each word gets a spelling sampled from how Dakshina annotators typed it, or a rule-based spelling if the word is unknown, plus typing noise), and real Manglish.
 - **Real Manglish:** 550 queries typed by 22 adult speakers from 9 districts of Kerala (20 aged 18 to 24, 2 aged 25 to 34), who agreed to a consent text on the form. Each speaker typed one block of 25 questions. The form collected age and district but no names, email addresses or contact details.
 
 Sources and terms:
@@ -144,24 +145,26 @@ Sources and terms:
 | IndicMSMARCO (AI4Bharat), machine-translated and human-verified | MIT |
 | MSMARCO-XI (AI4Bharat), used only to train the experimental fine-tuned models, not shipped | Original MS MARCO terms |
 | Malayalam Wikipedia (Wikimedia dump 20231101) | CC BY-SA |
+| Dakshina Malayalam lexicons (Google), source of the `lex` word table | CC BY-SA 4.0. The shipped `lexicon_top1.json` is derived from it |
 | `vrclc/transliteration` model (Digital University Kerala) | MIT |
 
-The service-assets dataset contains passages from these sources, so it carries their terms.
+The service-assets dataset contains passages and a word table derived from these sources, so it carries their terms (CC BY-SA applies to the derived parts).
 
 ## Limitations
 
-- 22 typists from 9 districts, recruited through personal contacts. 20 of the 22 are aged 18 to 24 and 20 type Manglish every day, and 12 live in North Kerala (Kozhikode, Malappuram, Kannur, Kasaragod). The results describe this group, not all Malayalam speakers, and say little about older users.
+- 22 typists from 9 districts, recruited through personal contacts. 20 of the 22 are aged 18 to 24 and 20 type Manglish every day, and 12 live in North Kerala. The results describe this group, not all Malayalam speakers, and say little about older users.
 - 165 scored test questions is small. The intervals are wide, and many differences between configurations are within them.
 - Each question has one gold passage, so a correct passage that is not marked gold counts as a miss.
-- Gemini is both the rewriter and the answer judge, and the judge overstates how well answers are supported.
+- Gemini is both the rewriter and the answer judge, and the judge overstates how well answers are supported. The answers themselves come from a small local model, so the RAG numbers say more about retrieval than about answer quality.
 - MS MARCO questions are machine-translated, and some gold passages are weak.
 - Cost numbers are sums of parts measured on a T4, not a timed end-to-end service.
-- The Gemini rewrite still left non-Malayalam letters in 21 of 250 queries.
+- The Gemini rewrite still left non-Malayalam letters in 38 of 794 query strings (5%), and the Gemma rewrite in 222 of 794 (28%).
+- The rewrite prompt was changed to four examples after checking 10 generated dev outputs. Nothing else was tuned, and the settings were frozen (`freeze.json`) before the test split was scored.
 - While a Gemini key is set on the live demo, your question is sent to the Gemini API. Do not type private information.
 
 ## Reproducibility
 
-Experiments ran in December 2026 on a free Colab T4 with `gemini-3.5-flash-lite`. Library versions: transformers 5.27.1, sentence-transformers 6.3.0, peft 0.22.0, google-genai 3.12.0, scikit-learn 1.6.1, numpy 2.4.6, pandas 2.2.3, torch 2.14.1. The 550 real queries are public in the [real-queries dataset](https://huggingface.co/datasets/Jidhxn/manglish-real-queries). The notebook that produced every number is not published yet (planned, after its outputs are cleaned).
+The settings were frozen on 2026-12-16, before the test split was scored. Everything ran on a free Colab T4 with `gemini-3.5-flash-lite`. Versions were recorded on 2026-12-22. Library versions: transformers 5.27.1, sentence-transformers 6.3.0, peft 0.22.0, google-genai 3.12.0, scikit-learn 1.6.1, numpy 2.4.6, pandas 2.2.3, torch 2.14.1. The 550 real queries are public in the [real-queries dataset](https://huggingface.co/datasets/Jidhxn/manglish-real-queries). The notebook that produced every number is [`notebooks/manglish_rag.ipynb`](notebooks/manglish_rag.ipynb). It needs a T4 GPU, a Hugging Face token and a Gemini key in Colab Secrets, and the private form file for Step 3.4.
 
 ## License
 
@@ -169,6 +172,6 @@ Code: MIT (see `LICENSE`). The data and models above keep their own terms.
 
 ## Acknowledgements
 
-Built on BGE-M3, IndicQA, IndicMSMARCO and MSMARCO-XI by AI4Bharat, the `vrclc/transliteration` model, and Malayalam Wikipedia.
+Built on BGE-M3, IndicQA, IndicMSMARCO and MSMARCO-XI by AI4Bharat, the Dakshina dataset (Roark et al., 2020, Google), the `vrclc/transliteration` model, and Malayalam Wikipedia. Fine-tuning used 20,000 pairs from MSMARCO-XI that exclude every study question and passage.
 
 JIDHUN P P · [GitHub](https://github.com/Jidhxn)
